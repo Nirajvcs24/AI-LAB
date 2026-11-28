@@ -38,9 +38,27 @@ def apply_subst(subst, expr):
     return expr
 
 
+def format_expr(expr):
+    """Converts list expressions into readable Predicate(arg1, arg2) strings."""
+    if not isinstance(expr, list):
+        return str(expr)
+    if not expr:
+        return "[]"
+    args = ", ".join(format_expr(arg) for arg in expr[1:])
+    return f"{expr[0]}({args})"
+
+
+def format_subst(subst):
+    """Formats a substitution dictionary cleanly."""
+    if not subst:
+        return "{}"
+    pairs = [f"{format_expr(val)}/{var}" for var, val in subst.items()]
+    return "{" + ", ".join(pairs) + "}"
+
+
 def unify(psi1, psi2, subst=None):
     """
-    Implementation of the FOL Unification Algorithm from the image.
+    Implementation of the FOL Unification Algorithm.
     psi1, psi2: Expressions represented as variables, constants, or lists.
                 e.g., ['Knows', Variable('x'), 'Jane']
     """
@@ -105,11 +123,29 @@ def unify(psi1, psi2, subst=None):
 
             # b. SUBST = APPEND(S, SUBST)
             # Apply new bindings to existing accumulator and merge
-            accumulated_subst = {var: apply_subst(S, val) for var, val in accumulated_subst.items()}
+            accumulated_subst = {
+                var: apply_subst(S, val) for var, val in accumulated_subst.items()
+            }
             accumulated_subst.update(S)
 
     # Step 6: Return SUBST
     return accumulated_subst
+
+
+def run_unify_test(label, psi1, psi2, subst=None):
+    """Prints initial arguments before running unify and displaying the result."""
+    init_subst = {} if subst is None else subst
+    print(f"=== {label} ===")
+    print(f"Initial psi1  : {format_expr(psi1)}  ->  {psi1}")
+    print(f"Initial psi2  : {format_expr(psi2)}  ->  {psi2}")
+    print(f"Initial subst : {format_subst(init_subst)}  ->  {init_subst}")
+
+    result = unify(psi1, psi2, subst)
+    if isinstance(result, dict):
+        print(f"Result        : {format_subst(result)}  ->  {result}\n")
+    else:
+        print(f"Result        : {result}\n")
+    return result
 
 
 # ---------------------------------------------------------
@@ -122,17 +158,14 @@ if __name__ == "__main__":
     # Example 1: Knows(John, x) and Knows(John, Jane)
     expr1 = ["Knows", "John", x]
     expr2 = ["Knows", "John", "Jane"]
-    print("Test 1 Result:", unify(expr1, expr2))
-    # Output: {?x: 'Jane'}
+    run_unify_test("Test 1", expr1, expr2)
 
-    # Example 2: Knows(x, x) and Knows(John, y)
+    # Example 2: Knows(Jane, x) and Knows(John, y)
     expr3 = ["Knows", "Jane", x]
     expr4 = ["Knows", "John", y]
-    print("Test 2 Result:", unify(expr3, expr4))
-    # Output: {?x: 'John', ?y: 'John'}
+    run_unify_test("Test 2", expr3, expr4)
 
     # Example 3: Occurs Check Failure - P(x) and P(f(x))
     expr5 = ["P", x]
     expr6 = ["P", ["f", x]]
-    print("Test 3 Result:", unify(expr5, expr6))
-    # Output: FAILURE
+    run_unify_test("Test 3", expr5, expr6)
